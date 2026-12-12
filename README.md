@@ -1,10 +1,8 @@
 <div align="center">
 
-<img src="docs/images/banner.png" alt="Roost: your coding agents, roosting on the Touch Bar" width="100%">
+<img src="docs/images/banner.png" alt="Roost: your AI agents, on your Touch Bar" width="100%">
 
-<br>
-
-<h3>Your AI agents, now on your Touch Bar.</h3>
+<br><br>
 
 <p>See what Claude Code, Grok or Cursor's agent is doing at a glance. Approve tools, switch models and watch your plan limits, without leaving your keyboard.</p>
 

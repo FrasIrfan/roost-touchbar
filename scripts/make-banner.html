@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<!-- The README banner (docs/images/banner.png), drawn by scripts/make-banner.sh.
+     Its background is the website hero's shader: FRAG is copied from src/components/Beams.jsx in roost-website. -->
+<html lang="en">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: transparent; }
+  .banner { position: relative; width: 1280px; height: 460px; border-radius: 30px; overflow: hidden; background: #070709; color: #fafafa;
+    font-family: Inter, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  .banner::after { content: ''; position: absolute; inset: 0; border-radius: 30px; border: 1.5px solid rgba(255,255,255,.11); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* darkens the four sides, over the stripes and under the text and logo */
+  .edges { position: absolute; inset: 0; background:
+    linear-gradient(180deg, rgba(7,7,9,.94), rgba(7,7,9,.55) 14%, transparent 36%, transparent 64%, rgba(7,7,9,.55) 86%, rgba(7,7,9,.94)),
+    linear-gradient(90deg, rgba(7,7,9,.92), rgba(7,7,9,.45) 11%, transparent 26%, transparent 70%, rgba(7,7,9,.5) 88%, rgba(7,7,9,.92)); }
+  .text { position: absolute; left: 76px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+  .name { margin: 0 0 20px 4px; font-size: 40px; font-weight: 650; letter-spacing: -.035em; }
+  h1 { margin: 0; font-size: 92px; line-height: 1.02; letter-spacing: -.052em; font-weight: 650; text-shadow: 0 2px 40px rgba(0,0,0,.35); }
+  .works { margin: 28px 0 0 5px; font-size: 27px; letter-spacing: -.015em; color: #d0d0d6; }
+  .logo { position: absolute; right: 84px; top: 50%; width: 276px; height: 276px; margin-top: -138px; border-radius: 63px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 70px -10px rgba(0,0,0,.85), 0 0 90px rgba(255,70,80,.24); }
+  .logo span { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+  .logo img { display: block; width: 346px; max-width: none; margin: -34.6px 0 0 -35px; } /* the icon without its margin */
+</style>
+<div class="banner">
+  <canvas></canvas>
+  <div class="edges"></div>
+  <div class="text">
+    <p class="name">Roost</p>
+    <h1>Your AI agents,<br>on your Touch Bar.</h1>
+    <p class="works">Supports Claude Code, Grok Build and T3</p>
+  </div>
+  <div class="logo"><span><img src="../packaging/AppIcon.png" alt=""></span></div>
+</div>
+<script>
+const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uSize;     // CSS pixels
+uniform float uDpr, uTime, uIntro, uScroll, uHover, uDrop;
+uniform vec2 uLight, uVel;
+uniform vec4 uFocus;    // headline centre x, y and reach x, y
+uniform vec4 uRip[3];   // x, y, age in seconds, strength
+out vec4 o;
+
+const vec2 ACROSS = vec2(0.848, 0.530);
+const vec2 ALONG  = vec2(-0.530, 0.848);
+const vec3 BG = vec3(0.0275, 0.0275, 0.0353);
+
+float h1(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }
+float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+
+// a line 'w' px wide at distance d, antialiased to one physical pixel
+float hair(float d, float w) { float a = 0.75 / uDpr; return 1.0 - smoothstep(w * 0.5 - a, w * 0.5 + a, abs(d)); }
+
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr;
+  vec2 c = vec2(uSize.x * 0.5, 285.0 + uDrop);
+  vec2 q = p - c;
+
+  // cursor: a lens that swells the rods, plus a lean in the direction it moves
+  vec2 d = p - uLight;
+  float r2 = dot(d, d);
+  float lens = exp(-r2 / (190.0 * 190.0));
+  float reach = exp(-r2 / (420.0 * 420.0));
+  float u = dot(q, ACROSS);
+  float v = dot(q, ALONG);
+  u -= dot(d, ACROSS) * lens * 0.42 * uHover;
+  u -= dot(uVel, ACROSS) * lens;
+
+  float ripLight = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float age = uRip[i].z;
+    float dist = length(p - uRip[i].xy);
+    float front = dist - age * 620.0;
+    float w = exp(-front * front / 4200.0) * uRip[i].w * exp(-age * 2.1);
+    u += w * 20.0;
+    ripLight += w;
+  }
+  u += sin(uTime * 0.22) * 9.0;
+
+  // which rod are we in
+  float pitch = clamp(uSize.x * 0.062, 58.0, 104.0);
+  float id = floor(u / pitch);
+  float rnd = h1(id), rnd2 = h1(id + 51.0);
+  float x = (fract(u / pitch) - 0.5) * 2.0;        // -1..1 across the rod
+  float half_ = mix(0.80, 0.96, rnd);
+  float s = x / half_;                             // -1..1 across the glass itself
+  float px = pitch * 0.5;                          // css px per unit of x
+  float aa = 1.2 / (uDpr * px * half_);
+  float inside = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, abs(s));
+  float nz = sqrt(max(1.0 - s * s, 0.0));
+
+  // light running down each rod, at its own pace
+  float flow = n1(v * 0.0036 - uTime * mix(0.16, 0.34, rnd2) + rnd * 40.0);
+  flow = mix(0.45, 1.25, flow * flow * (3.0 - 2.0 * flow));
+  float bright = mix(0.45, 1.0, rnd2) * flow;
+
+  // direction to the light, seen from this rod
+  float side = clamp(-dot(d, ACROSS) / 260.0, -1.0, 1.0);
+  vec3 n = vec3(s, 0.0, nz);
+  vec3 l = normalize(vec3(mix(-0.35, side, 0.75), 0.0, 0.75));
+  float dif = max(dot(n, l), 0.0);
+  float spec = pow(dif, 42.0);
+  float soft = pow(dif, 7.0);
+  float rim = pow(1.0 - nz, 2.6);
+
+  // fine lines the glass bends out of the light behind it
+  float bent = s * (1.0 + 0.9 * rim) * 9.0 + rnd * 6.0 + v * 0.0016;
+  float lines = pow(0.5 + 0.5 * sin(bent * 2.2 + uTime * 0.25), 22.0) * nz;
+
+  // overall shape of the light: the pool up top, and the cursor's own pool
+  float pool = 1.0 - smoothstep(0.18, 1.0, length(q / vec2(min(uSize.x * 0.62, 820.0), 430.0)));
+  float lit = pool * mix(1.12, 0.85, uHover) + reach * 0.62 * uHover + ripLight * 0.75;
+  float hot = reach * (0.35 + 0.95 * uHover) + ripLight;
+
+  vec3 deep = vec3(0.34, 0.022, 0.050), red = vec3(0.93, 0.185, 0.225), pale = vec3(1.0, 0.80, 0.77);
+  vec3 col = deep * (0.35 + 0.65 * nz) * 0.85;
+  col += red * soft * (0.50 + 0.55 * hot);
+  col += red * lines * (0.16 + 0.40 * hot);
+  col += mix(red, pale, 0.75) * spec * (0.42 + 0.75 * hot);
+  col += red * rim * (0.20 + 0.45 * hot);
+  // hairline edges, about one CSS pixel wide
+  float e = (1.0 - abs(s)) * px * half_;
+  col += mix(red, pale, 0.65) * hair(e - 1.2, 1.1) * (s < 0.0 ? 0.62 : 0.26) * (0.55 + 0.9 * hot);
+  col *= bright * inside;
+
+  // soft glow between the rods
+  col += vec3(0.30, 0.030, 0.050) * (0.20 * pool + 0.30 * reach * uHover) * (1.0 - inside * 0.6);
+
+  // opening: from pitch dark, light strikes the middle rods first and spreads outwards. In each rod a
+  // bright head races down, leaves it glowing hot, and it cools to its resting level.
+  float order = clamp(abs(p.x - uFocus.x + (p.y - uFocus.y) * 0.62) / (uFocus.z * 1.25), 0.0, 1.0);
+  order = order * 0.8 + rnd2 * 0.2;
+  float tau = clamp((uIntro - order * 0.42) / 0.58, 0.0, 1.0);
+  float run = 1.0 - pow(1.0 - tau, 3.0);
+  float front = run * 2.6 - 0.35;
+  float along = (dot(p - uFocus.xy, ALONG) + uFocus.w * 1.7) / (uFocus.w * 3.4);
+  float pour = (1.0 - smoothstep(front - 0.34, front, along)) * smoothstep(0.0, 0.12, tau);
+  float heat = pow(1.0 - tau, 1.6);
+  float head = exp(-pow((along - front + 0.14) / 0.13, 2.0)) * smoothstep(0.0, 0.1, tau) * heat;
+  pour *= 1.0 + 1.5 * heat;
+  col += mix(red, pale, 0.55) * head * inside * (0.30 + 1.5 * soft + 2.0 * spec);
+
+  // one pool of light behind the headline (uFocus is its measured box); near black everywhere else,
+  // under the cursor too
+  vec2 f = (p - uFocus.xy) / uFocus.zw;
+  float focus = exp(-pow(dot(f, f), 1.35));
+  focus = max(focus, 0.05 * (1.0 - smoothstep(uSize.y * 0.45, uSize.y * 0.80, p.y)));
+  // quieter behind the paragraph, which starts under the headline
+  float calm = 1.0 - 0.55 * smoothstep(uFocus.y + uFocus.w * 0.35, uFocus.y + uFocus.w * 0.70, p.y);
+  col *= lit * pour * focus * calm * (1.0 - 0.75 * uScroll);
+
+  col = 1.0 - exp(-col * 1.30);                    // roll off highlights, never clip
+  col = BG + col * (1.0 - BG);
+  // a hair of noise so dark gradients never show bands
+  col += (h2(gl_FragCoord.xy + fract(uTime) * 61.0) + h2(gl_FragCoord.xy + 17.3) - 1.0) / 255.0;
+  o = vec4(col, 1.0);
+}`
+const VERT = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`
+const TIME = 11.4 // which moment of the drifting light to draw
+
+async function draw() {
+  await document.fonts.load('650 92px Inter')
+  const el = document.querySelector('canvas')
+  const dpr = window.devicePixelRatio
+  el.width = el.clientWidth * dpr
+  el.height = el.clientHeight * dpr
+  const gl = el.getContext('webgl2', { alpha: false, preserveDrawingBuffer: true })
+  const prog = gl.createProgram()
+  for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const sh = gl.createShader(type)
+    gl.shaderSource(sh, src)
+    gl.compileShader(sh)
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh))
+    gl.attachShader(prog, sh)
+  }
+  gl.linkProgram(prog)
+  gl.useProgram(prog)
+  gl.bindVertexArray(gl.createVertexArray())
+  const at = (n) => gl.getUniformLocation(prog, n)
+  const h = document.querySelector('h1').getBoundingClientRect()
+  const x = h.left + h.width / 2, y = h.top + h.height / 2
+  gl.viewport(0, 0, el.width, el.height)
+  gl.uniform2f(at('uSize'), el.clientWidth, el.clientHeight)
+  gl.uniform1f(at('uDpr'), dpr)
+  gl.uniform1f(at('uTime'), TIME)
+  gl.uniform1f(at('uIntro'), 1)
+  gl.uniform1f(at('uScroll'), 0)
+  gl.uniform1f(at('uHover'), 0.45)                 // a little of the cursor's light, so it reads when small
+  gl.uniform1f(at('uDrop'), y - 285)
+  gl.uniform2f(at('uLight'), x + 30, y - 10)
+  gl.uniform2f(at('uVel'), 0, 0)
+  gl.uniform4f(at('uFocus'), x + 90, y, h.width * 0.80, h.height * 0.5 + 92)   // mostly behind the text, reaching to the logo
+  gl.uniform4fv(at('uRip'), new Float32Array(12))
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+}
+draw()
+</script>
+</html>
