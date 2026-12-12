@@ -88,7 +88,7 @@ Tell them, in plain words:
 - The pixel Claude appears in the Control Strip while a Claude session is running. Still = idle, spinning = working, blinking = needs permission.
 - Tap it for status, model and effort. Tap the model or effort (while Claude is idle) to switch.
 - Permission prompts pop up on the bar with Allow Once / Always Allow / Reject.
-- Uninstall any time from the ✳ menu-bar item → **Uninstall Roost…**
+- Uninstall any time from the bird in the menu bar → **Uninstall Roost…**
 
 ### If something's wrong
 

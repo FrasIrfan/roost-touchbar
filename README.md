@@ -208,7 +208,8 @@ A package you build yourself skips the "could not verify" step, because macOS on
 | Switch sessions | Tap the stack button next to **esc** (it shows how many are running) and pick one. Sessions that need you are red |
 | Stop Claude mid-turn | Press Esc, on the bar or on your keyboard: the bar shows **Stopped** within about a second |
 | Stop Grok mid-turn | Tap **stop** (it sends Ctrl+C) |
-| See what the app is doing | Menu bar **✳** → **Show Activity Log** |
+| See if any agent is working | The **bird** in the menu bar flaps while one works and sits still when they're idle |
+| See what the app is doing | Menu bar **bird** → **Show Activity Log** |
 
 The bar stays up when you switch to Chrome or any other app, so you can keep an eye on a session from anywhere. Next to the status it shows the session's project, and while Claude works, what it's doing (`$ npm test`, `Edit · main.swift`, or the current task of its to-do list). A small number on the icon counts the other sessions that are working; it turns red when one needs you, and the Touch Bar taps once when a session in the background finishes.
 
@@ -233,9 +234,9 @@ To read Terminal's selected tab, macOS asks once to let Roost control Terminal.
 
 ## Settings
 
-**What the bar shows** is switched from the menu bar **✳** → **Show on the Touch Bar**: session name, what it's doing, cost and context, a permission mode button, a compact button (when the context is 70% full) and the session switcher. Cost, mode and compact are off at first to keep the bar short.
+**What the bar shows** is switched from the menu bar **bird** → **Show on the Touch Bar**: session name, what it's doing, cost and context, a permission mode button, a compact button (when the context is 70% full) and the session switcher. Cost, mode and compact are off at first to keep the bar short.
 
-**The pickers** are optional. Create `~/.roost/config.json` to change what the pickers offer, then quit the app from the **✳** menu and open it again:
+**The pickers** are optional. Create `~/.roost/config.json` to change what the pickers offer, then quit the app from the **bird** menu and open it again:
 
 ```json
 {
@@ -258,7 +259,7 @@ flowchart LR
     E -- "keystrokes: /model, 1, 2, Esc" --> A
 ```
 
-- **[Claude Code hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)** run a tiny script on each event (session start, prompt, tool use, permission request, subagents, compaction, stop). It forwards the event to the app over a local socket. When a session starts and the app isn't running, it opens the app in the background (switch this off in the **✳** menu); for any other event it does nothing. Either way your session never waits for it.
+- **[Claude Code hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)** run a tiny script on each event (session start, prompt, tool use, permission request, subagents, compaction, stop). It forwards the event to the app over a local socket. When a session starts and the app isn't running, it opens the app in the background (switch this off in the **bird** menu); for any other event it does nothing. Either way your session never waits for it.
 - **Claude Code's [status line](https://code.claude.com/docs/en/statusline)** gives the app your plan usage, the same numbers as `/usage`. If you already had a status line, it keeps showing exactly as before.
 - **The session transcript** is read only to learn the current model and effort, and to notice when a turn ends without a hook: Claude Code sends none when you cancel with Esc or when a `/compact` ends, so the bar would otherwise keep saying Thinking.
 - **The Esc key.** Esc before Claude writes anything leaves no trace even in the transcript (Claude Code puts your prompt back in the box). So the app also notices Esc itself: the bar's own **esc**, or the keyboard's when it goes to the terminal where Claude is working. If nothing happens in the next second, the bar shows Stopped. In Cursor or VS Code it counts only when the terminal panel has focus, not the editor. With two Claude sessions working in one app it can't tell which one you cancelled that early (except in Terminal, where it knows the tab), so that one keeps Thinking until your next prompt.
@@ -289,8 +290,8 @@ flowchart LR
 <br>
 
 - Accessibility permission is missing. `cat ~/.roost/accessibility.txt` should say `trusted`.
-- **Toggle is on but it still asks?** The toggle belongs to an older copy of the app. Run `tccutil reset Accessibility com.frasirfan.roost`, quit Roost from the **✳** menu, open it again and allow it when asked.
-- Open **Show Activity Log** from the **✳** menu and tap again. A line starting with `STOP:` says exactly why it gave up.
+- **Toggle is on but it still asks?** The toggle belongs to an older copy of the app. Run `tccutil reset Accessibility com.frasirfan.roost`, quit Roost from the **bird** menu, open it again and allow it when asked.
+- Open **Show Activity Log** from the **bird** menu and tap again. A line starting with `STOP:` says exactly why it gave up.
 </details>
 
 <details>
@@ -313,7 +314,7 @@ flowchart LR
 
 ## Uninstall
 
-Menu bar **✳** → **Uninstall Roost…**
+Menu bar **bird** → **Uninstall Roost…**
 
 It removes the hooks, puts back the status line you had before (if any), removes the login item and `~/.roost`, then moves the app to the Trash. If macOS needs your password for that, it shows the app in Finder so you can drag it there. Your other Claude settings stay exactly as they were.
 
@@ -331,8 +332,9 @@ No Xcode needed, just Apple's Command Line Tools. The code is plain Swift and Ap
 
 | File | What it does |
 |---|---|
-| `AppDelegate.swift` | Receives hook events, tracks sessions, the **✳** menu |
+| `AppDelegate.swift` | Receives hook events, tracks sessions, the **bird** menu |
 | `TouchBarController.swift` | Control Strip icon, status view, permission buttons, pickers |
+| `MenuBarIcon.swift` | The bird in the menu bar, and its flap |
 | `ClaudeGlyphView.swift` | The pixel Claude and the animated starburst |
 | `PlanUsage.swift` | Plan usage from the status line, the ring and the meters |
 | `HookInstaller.swift` | `--install-hooks` and `--uninstall-hooks` |
@@ -343,7 +345,7 @@ No Xcode needed, just Apple's Command Line Tools. The code is plain Swift and Ap
 | `SystemModalTouchBar.swift` | The undocumented Touch Bar functions |
 | `HookSocketServer.swift` | The local socket the scripts talk to |
 | `HookEvent.swift` | The events the hooks send, from Claude Code and Grok |
-| `Prefs.swift` | What the bar shows, switched from the **✳** menu |
+| `Prefs.swift` | What the bar shows, switched from the **bird** menu |
 | `Config.swift` | The optional `~/.roost/config.json` |
 | `AgentKind.swift` | Which agent the bar is showing: Claude, Grok, T3 Code's agents, Cursor |
 | `T3Bridge.swift` | Reads T3 Code's focused thread, turns and usage |

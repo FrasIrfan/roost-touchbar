@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var touchBarController = TouchBarController(sessionInfo: sessionInfo)
     private var socketServer: HookSocketServer?
     private var statusItem: NSStatusItem?
+    /// The menu bar icon: flaps while any agent works.
+    private var bird: MenuBarBird?
     private var watchingItem: NSMenuItem?
 
     /// One Claude Code or Grok session, from its hooks.
@@ -779,6 +781,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func reevaluate() {
         if terminalProbePending && frontBundleID == AgentKind.terminalBundleID { return }
         let next = choosePresentation()
+        bird?.isWorking = next?.status == .thinking || t3Working != nil
+            || sessions.values.contains { $0.status == .thinking }
         writeStateLine(next)
         updateBackgroundBadge(shownKey: next?.sessionKey)
         touchBarController.setSessions(Prefs.get(.showSessionSwitcher) ? sessionChoices(shown: next) : [])
@@ -1086,8 +1090,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setUpMenuBarItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.title = "✳"
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        bird = item.button.map(MenuBarBird.init)
         let menu = NSMenu()
         let watching = NSMenuItem(title: "Waiting for a focused agent", action: nil, keyEquivalent: "")
         menu.addItem(watching)
