@@ -16,13 +16,17 @@
 <img src="https://img.shields.io/badge/Swift-native-F26B73?style=flat-square&logo=swift&logoColor=white&labelColor=1c1c1f" alt="Native Swift">
 <img src="https://img.shields.io/badge/Apple_silicon_+_Intel-universal-F26B73?style=flat-square&labelColor=1c1c1f" alt="Universal">
 <img src="https://img.shields.io/badge/license-MIT-F26B73?style=flat-square&labelColor=1c1c1f" alt="MIT license">
+<a href="https://github.com/FrasIrfan/roost-touchbar/releases/latest"><img src="https://img.shields.io/github/v/release/FrasIrfan/roost-touchbar?style=flat-square&color=F26B73&labelColor=1c1c1f&label=latest" alt="Latest release"></a>
+<a href="https://github.com/FrasIrfan/roost-touchbar/stargazers"><img src="https://img.shields.io/github/stars/FrasIrfan/roost-touchbar?style=flat-square&color=F26B73&labelColor=1c1c1f" alt="GitHub stars"></a>
 </p>
+
+<p><b>Works on every MacBook Pro with a Touch Bar (2016 to 2023).</b> No Touch Bar? <a href="https://github.com/FrasIrfan/roost-touchbar/stargazers">Star the repo</a> to follow along, or send it to a friend who still has one.</p>
 
 <br>
 
 <img src="docs/images/launch.gif" alt="Roost launch video" width="100%">
 
-<sub>▶ <a href="https://github.com/user-attachments/assets/981e5fe5-0f3a-45c5-b614-f55d02ffa5ab">Watch with sound</a></sub>
+<b>▶ <a href="https://github.com/user-attachments/assets/981e5fe5-0f3a-45c5-b614-f55d02ffa5ab">Watch the demo with sound</a></b>
 
 <br><br>
 
@@ -138,7 +142,16 @@ When it's done the cube stops and the bar says so, with how long the turn took:
 
 ## Install
 
-**You need** a MacBook Pro with a Touch Bar, macOS 12 or later, and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+**You need** a MacBook Pro with a Touch Bar (2016 to 2023), macOS 12 or later, and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+
+**Fastest way:** paste this into Claude Code and let it install Roost for you.
+
+```text
+Install Roost on my Mac from https://github.com/FrasIrfan/roost-touchbar
+Clone it, then follow its AGENTS.md step by step.
+```
+
+**Or install it yourself in 4 steps:**
 
 <table>
 <tr>
@@ -171,15 +184,8 @@ That's it. Start `claude`, and look down.
 > The installer isn't signed with a paid Apple developer account yet, which is why step 2 is needed. [All the code is here](Sources/Roost) if you'd like to check it, or build it yourself below.
 
 <details>
-<summary><b>Other ways to install</b></summary>
+<summary><b>Build it from source</b></summary>
 <br>
-
-**Ask Claude Code to do it.** Paste this into Claude Code:
-
-```text
-Install Roost on my Mac from https://github.com/FrasIrfan/roost-touchbar
-Clone it, then follow its AGENTS.md step by step.
-```
 
 **Build it yourself.** Needs only Apple's Command Line Tools:
 
@@ -366,7 +372,17 @@ gh release create v0.2.1 build/Roost.pkg --title "Roost 0.2.1" --notes "What's n
 
 Keep the file name `Roost.pkg`: the download buttons point to `releases/latest/download/Roost.pkg`, which always serves the newest release.
 
-Pull requests are welcome. Using an AI agent? Point it at [AGENTS.md](AGENTS.md).
+Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Using an AI agent? Point it at [AGENTS.md](AGENTS.md).
+
+## What's next
+
+Roost started with Claude Code and now follows Grok, Cursor's agent chat and T3 Code. More agents are on the way.
+
+- [ ] More coding agents ([vote or suggest one](https://github.com/FrasIrfan/roost-touchbar/issues))
+- [ ] A notarized installer, so macOS stops asking you to verify it
+- [ ] Install with Homebrew
+
+Want to help? Issues labeled [good first issue](https://github.com/FrasIrfan/roost-touchbar/labels/good%20first%20issue) are a good place to start, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test a change.
 
 ## Support
 
