@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var host: String?
         /// The terminal it runs in ("/dev/ttys003"), to match the tab in front.
         var tty: String?
+        /// Claude's process, to notice when it dies without a SessionEnd.
+        var pid: Int32?
         var status: TouchBarController.Status = .ready
         var tool: String?
         var updated = Date()
@@ -74,7 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func loadSessions() {
         guard let data = try? Data(contentsOf: Self.sessionsURL),
               let saved = try? JSONDecoder().decode([String: LiveSession].self, from: data) else { return }
-        sessions = saved
+        // Nothing from before the Mac started can still be running: without
+        // this, a turn cut off by a restart kept the bird flapping for hours.
+        let boot = Self.bootTime
+        sessions = saved.filter { _, s in boot.map { s.updated >= $0 } ?? true }
+        for (id, s) in saved where sessions[id] == nil {
+            ActivityLog.write("dropped \(s.project ?? id): from before the Mac restarted")
+        }
+        dropDeadSessions()
         pruneStaleSessions()
     }
     private var t3Project: String?
@@ -143,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             self?.refreshT3()
+            self?.dropDeadSessions()
         }
         // Terminal tells us about tab switches as they happen; the timer is
         // only a slow safety net (and for Grok's log when it sends no hooks).
@@ -198,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // "front:<bundle id>" pretends that app came to the front.
             if event.message == "dump" {
                 let lines = sessions.map { k, s in
-                    "\(k) agent=\(s.agent.displayName) host=\(s.host ?? "-") tty=\(s.tty ?? "-") project=\(s.project ?? "-") status=\(s.status) updated=\(Int(-s.updated.timeIntervalSinceNow))s"
+                    "\(k) agent=\(s.agent.displayName) host=\(s.host ?? "-") tty=\(s.tty ?? "-") pid=\(s.pid.map(String.init) ?? "-") project=\(s.project ?? "-") status=\(s.status) updated=\(Int(-s.updated.timeIntervalSinceNow))s"
                 }
                 try? lines.joined(separator: "\n").write(to: Config.directory.appendingPathComponent("sessions.txt"), atomically: true, encoding: .utf8)
                 return
@@ -243,6 +253,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let before = s.status
         if let host = event.touchbarHost { s.host = host }
         if let tty = event.touchbarTTY { s.tty = tty }
+        if agent == .claude, let pid = event.touchbarPID, pid != s.pid {
+            // A shell in between is gone as soon as the hook ends: not Claude.
+            s.pid = Self.isShell(pid) ? nil : pid
+        }
         if let cwd = event.cwd, !cwd.isEmpty { s.project = Self.projectName(cwd) }
         if let mode = raw["permission_mode"] as? String ?? raw["permissionMode"] as? String { s.mode = mode }
         // The transcript gives Claude's model and effort. Grok's is another format.
@@ -667,7 +681,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reevaluate()
     }
 
-    /// A session that crashed sends no SessionEnd: drop it after a while.
+    /// When the Mac last started.
+    private static var bootTime: Date? {
+        var tv = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &tv, &size, nil, 0) == 0, tv.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(tv.tv_sec) + TimeInterval(tv.tv_usec) / 1e6)
+    }
+
+    private static func isShell(_ pid: Int32) -> Bool {
+        var name = [CChar](repeating: 0, count: 64)
+        guard proc_name(pid, &name, UInt32(name.count)) > 0 else { return false }
+        return shells.contains(String(cString: name))
+    }
+
+    /// Claude killed or crashed (or its terminal closed) sends no SessionEnd:
+    /// drop its sessions as soon as the process is gone.
+    private func dropDeadSessions() {
+        let dead = sessions.filter { _, s in
+            guard let pid = s.pid else { return false }
+            return kill(pid, 0) != 0 && errno == ESRCH
+        }
+        guard !dead.isEmpty else { return }
+        for (id, s) in dead {
+            sessions.removeValue(forKey: id)
+            ActivityLog.write("dropped \(s.project ?? id): its process is gone")
+        }
+        if !sessions.values.contains(where: { $0.agent == .claude }) { sessionInfo.stop() }
+        reevaluate()
+    }
+
+    /// Sessions whose process we don't know (Grok, Cursor's chat, an older
+    /// relay) get dropped after a while instead.
     private func pruneStaleSessions() {
         // The relay caches each session's terminal by process id: drop the
         // ones whose process is gone (a later process may reuse the id).

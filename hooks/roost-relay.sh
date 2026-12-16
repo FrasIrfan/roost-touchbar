@@ -55,6 +55,9 @@ if [ "${INPUT: -1}" = "}" ]; then
     printf '%s\n' "$TTY" > "$CACHE"
   fi
   [ -n "$TTY" ] && EXTRA="$EXTRA,\"touchbar_tty\":\"/dev/$TTY\""
+  # The process that ran this hook (Claude Code itself), so the app notices
+  # when it dies without a SessionEnd.
+  EXTRA="$EXTRA,\"touchbar_pid\":\"$PPID\""
   INPUT="${INPUT%\}}$EXTRA}"
 fi
 

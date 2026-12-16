@@ -20,6 +20,8 @@ struct HookEvent: Decodable {
     let touchbarAgent: String?
     /// The session's terminal, e.g. "/dev/ttys003", added by our relay.
     let touchbarTTY: String?
+    /// The process that ran the hook (Claude Code itself), added by our relay.
+    let touchbarPID: Int32?
     /// The tool being asked about, on PermissionRequest / tool events.
     let toolName: String?
     /// Notification kind: permission_prompt, idle_prompt, …
@@ -56,6 +58,7 @@ struct HookEvent: Decodable {
         touchbarHost = string("touchbar_host")
         touchbarAgent = string("touchbar_agent")
         touchbarTTY = string("touchbar_tty")
+        touchbarPID = string("touchbar_pid").flatMap { Int32($0) }
         toolName = string("tool_name", "toolName")
         notificationType = string("notification_type", "notificationType")
         errorType = string("error_type", "errorType")
