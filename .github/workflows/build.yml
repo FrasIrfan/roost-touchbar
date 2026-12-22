@@ -1,0 +1,15 @@
+# Checks that every change still builds.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: make pkg   # signed ad-hoc: the real certificate is only for releases
+      - run: lipo build/Roost.app/Contents/MacOS/Roost -verify_arch arm64 x86_64

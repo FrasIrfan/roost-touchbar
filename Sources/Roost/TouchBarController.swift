@@ -40,6 +40,11 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
 
     private let sessionInfo: SessionInfo
     private let config = Config.load()
+    private let claudeModels = ClaudeModels()
+    /// What the model picker offers for Claude.
+    private var claudeOptions: [ClaudeModels.Option] {
+        config.models?.map { .init(value: $0, model: $0, name: SessionInfo.displayName($0)) } ?? claudeModels.options
+    }
     private var status: Status = .ready
 
     // Elapsed-time tracking for the current piece of work.
@@ -124,6 +129,11 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
         plans[.claude] = usage
         SystemModalTouchBar.showCloseBox()
         sessionInfo.onUpdate = { [weak self] in self?.refreshLabels() }
+        claudeModels.onChange = { [weak self] in
+            guard let self, self.picker == .model, self.agent == .claude else { return }
+            self.pickerOptions = self.claudeOptions.map(\.value)
+            self.liveScrubber?.reloadData()
+        }
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             _ = self.isExpandedVisible   // notices a ✕ close and restores the icon
@@ -690,10 +700,16 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
             // Grok's faster serving tier is a setting on the model.
             if kind == .effort && m.modelSupportsFast { pickerOptions.append(Self.fastOption) }
         } else {
-            pickerOptions = kind == .model ? config.models : config.efforts
+            pickerOptions = kind == .model ? claudeOptions.map(\.value) : config.efforts
+            if kind == .model { refreshClaudeModels() }
         }
         picker = kind
         expand()
+    }
+
+    /// Look for new Claude models. `pid`: a running Claude Code, if known.
+    func refreshClaudeModels(pid: Int32? = nil) {
+        if config.models == nil { claudeModels.refresh(pid: pid) }
     }
 
     /// Usage can be looked at any time, even while Claude is working.
@@ -756,8 +772,10 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
     private var currentPickerIndex: Int? {
         switch picker {
         case .model:
-            let now = agent == .claude ? sessionInfo.model : agentModels?.model
-            return now.flatMap { pickerOptions.firstIndex(of: $0) }
+            if agent == .claude {
+                return sessionInfo.model.flatMap { now in claudeOptions.firstIndex { $0.runs(now) } }
+            }
+            return agentModels?.model.flatMap { pickerOptions.firstIndex(of: $0) }
         case .effort:
             let now = agent == .claude ? sessionInfo.effort : agentModels?.effort
             return now.flatMap { pickerOptions.firstIndex(of: $0) }
@@ -776,7 +794,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
         if agent != .claude {
             return agentModels?.models.first(where: { $0.id == option })?.name ?? option
         }
-        return SessionInfo.displayName(option)
+        return claudeOptions.first(where: { $0.value == option })?.name ?? SessionInfo.displayName(option)
     }
 
     func numberOfItems(for scrubber: NSScrubber) -> Int { pickerOptions.count }
@@ -835,7 +853,11 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
         }
         // Show it right away. Claude's transcript and Grok's config catch up later.
         if agent == .claude {
-            if picker == .model { sessionInfo.model = option } else { sessionInfo.effort = option }
+            if picker == .model {
+                sessionInfo.model = claudeOptions.first(where: { $0.value == option })?.model ?? option
+            } else {
+                sessionInfo.effort = option
+            }
         } else if var m = agentModels {
             var pick = chosen[agent] ?? (model: nil, effort: nil, base: m)
             if picker == .model { pick.model = option; m.model = option } else { pick.effort = option; m.effort = option }
