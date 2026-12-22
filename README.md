@@ -242,7 +242,7 @@ To read Terminal's selected tab, macOS asks once to let Roost control Terminal.
 
 **What the bar shows** is switched from the menu bar **bird** → **Show on the Touch Bar**: session name, what it's doing, cost and context, a permission mode button, a compact button (when the context is 70% full) and the session switcher. Cost, mode and compact are off at first to keep the bar short.
 
-**Updates.** Once a day Roost looks for a newer version and tells you with a notification and an item in the **bird** menu. Switch it off with **Check for Updates** in the same menu.
+**Updates.** Once a day Roost looks for a newer version and tells you with a notification and an item in the **bird** menu. Switch it off with **Check for Updates** in the same menu, which also shows the version you have.
 
 **The pickers** need no setup: models come from Claude Code. To choose your own list instead, create `~/.roost/config.json`, then quit the app from the **bird** menu and open it again:
 
