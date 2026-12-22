@@ -14,7 +14,8 @@ final class UpdateChecker: NSObject, UNUserNotificationCenterDelegate {
     var onChange: ((String?) -> Void)?
     private var checkedAt: Date?
 
-    private static var current: String {
+    /// This copy's version.
+    static var current: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 

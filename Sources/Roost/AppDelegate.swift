@@ -1164,6 +1164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(toggle)
         }
         menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Roost \(UpdateChecker.current)", action: nil, keyEquivalent: ""))
         let updateItem = NSMenuItem(title: "", action: #selector(openUpdatePage), keyEquivalent: "")
         updateItem.target = self
         updateItem.isHidden = true
