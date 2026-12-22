@@ -1,10 +1,15 @@
 import Foundation
 
-/// What the bar shows, switched from the menu bar menu. Kept in UserDefaults.
+/// What the bar shows, and whether to look for updates, switched from the menu
+/// bar menu. Kept in UserDefaults.
 enum Prefs {
     enum Key: String, CaseIterable {
         case openOnSessionStart
         case showSessionName, showActivity, showCost, showModeButton, showCompactButton, showSessionSwitcher
+        case checkForUpdates
+
+        /// The ones listed under "Show on the Touch Bar".
+        static let bar = allCases.filter { $0 != .checkForUpdates }
 
         var title: String {
             switch self {
@@ -15,12 +20,13 @@ enum Prefs {
             case .showModeButton: return "Permission mode button"
             case .showCompactButton: return "Compact button (context 70%+)"
             case .showSessionSwitcher: return "Session switcher"
+            case .checkForUpdates: return "Check for Updates"
             }
         }
 
         var defaultValue: Bool {
             switch self {
-            case .openOnSessionStart, .showSessionName, .showActivity, .showSessionSwitcher: return true
+            case .openOnSessionStart, .showSessionName, .showActivity, .showSessionSwitcher, .checkForUpdates: return true
             case .showCost, .showModeButton, .showCompactButton: return false
             }
         }

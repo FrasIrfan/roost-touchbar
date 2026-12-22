@@ -32,7 +32,7 @@ Open an issue first with what you found in step 1, so we can agree on the approa
 
 - Keep each PR to one change, and say how you tested it on a real Touch Bar.
 - Add a screenshot or short clip of the bar for anything visual.
-- Roost has no network code, and it should stay that way.
+- Roost's only network request is the daily update check in `UpdateChecker.swift`. It should stay the only one.
 
 ## Using an AI agent?
 

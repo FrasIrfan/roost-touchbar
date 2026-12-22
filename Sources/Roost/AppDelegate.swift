@@ -114,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminalProbeAgain = false
     private var lastTerminalProbe = Date.distantPast
     private var terminalWatcher: TerminalWatcher?
+    private let updates = UpdateChecker()
     /// Terminal just came to the front and its tab isn't read yet: keep what
     /// the bar shows instead of guessing (that guess was the Claude flash).
     private var terminalProbePending = false
@@ -137,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Prefs.carryOverFromClaudeTouchbar()
         setUpMenuBarItem()
+        updates.start()
         KeySender.ensureTrusted()  // Allow/Reject buttons press keys in your terminal
         // Record whether we can type, so it's easy to check from the terminal.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -175,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loadSessions()
         pruneStaleSessions()
         reevaluate()
+        touchBarController.refreshClaudeModels(pid: sessions.values.first { $0.agent == .claude && $0.pid != nil }?.pid)
         let server = HookSocketServer(path: Config.socketPath) { [weak self] data in
             DispatchQueue.main.async { self?.handleHookPayload(data) }
         }
@@ -216,6 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // "escape" counts as a tap on the bar's Esc, without sending the key.
             if event.message == "escape" {
                 pressedEscape()
+                return
+            }
+            // "update:v9.9" pretends that release is the latest.
+            if let msg = event.message, msg.hasPrefix("update:") {
+                updates.found(String(msg.dropFirst(7)))
                 return
             }
             if let msg = event.message, msg.hasPrefix("front:") {
@@ -286,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "SessionStart":
             s.status = .ready
             s.note = nil
+            if agent == .claude { touchBarController.refreshClaudeModels(pid: s.pid) }
         case "UserPromptSubmit":
             startWork()
             s.note = nil
@@ -1063,6 +1072,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let raw = sender.representedObject as? String, let key = Prefs.Key(rawValue: raw) else { return }
         Prefs.toggle(key)
         sender.state = Prefs.get(key) ? .on : .off
+        if key == .checkForUpdates { updates.checkIfDue() }
         reevaluate()
     }
 
@@ -1145,7 +1155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let showHeader = NSMenuItem(title: "Show on the Touch Bar", action: nil, keyEquivalent: "")
         showHeader.isEnabled = false
         menu.addItem(showHeader)
-        for key in Prefs.Key.allCases {
+        for key in Prefs.Key.bar {
             let toggle = NSMenuItem(title: key.title, action: #selector(togglePref(_:)), keyEquivalent: "")
             toggle.target = self
             toggle.representedObject = key.rawValue
@@ -1153,6 +1163,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             toggle.indentationLevel = 1
             menu.addItem(toggle)
         }
+        menu.addItem(.separator())
+        let updateItem = NSMenuItem(title: "", action: #selector(openUpdatePage), keyEquivalent: "")
+        updateItem.target = self
+        updateItem.isHidden = true
+        menu.addItem(updateItem)
+        updates.onChange = { version in
+            updateItem.title = version.map { "Update to Roost \($0)…" } ?? ""
+            updateItem.isHidden = version == nil
+        }
+        let checkItem = NSMenuItem(title: Prefs.Key.checkForUpdates.title, action: #selector(togglePref(_:)), keyEquivalent: "")
+        checkItem.target = self
+        checkItem.representedObject = Prefs.Key.checkForUpdates.rawValue
+        checkItem.state = Prefs.get(.checkForUpdates) ? .on : .off
+        menu.addItem(checkItem)
         menu.addItem(.separator())
         let logItem = NSMenuItem(title: "Show Activity Log", action: #selector(showActivityLog), keyEquivalent: "l")
         logItem.target = self
@@ -1165,6 +1189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.menu = menu
         statusItem = item
     }
+
+    @objc private func openUpdatePage() { updates.openPage() }
 
     /// Opens a Terminal window that follows the activity log live.
     @objc private func showActivityLog() {

@@ -18,8 +18,9 @@ struct Config: Decodable {
         "com.microsoft.VSCode",            // VS Code (integrated terminal)
     ]
 
-    /// Models offered when you tap the model name (full ids work with /model).
-    var models: [String] = ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+    /// Models offered when you tap the model name, if you want your own list
+    /// (anything /model takes). Without it: the ones Claude Code offers.
+    var models: [String]?
 
     /// Effort levels offered when you tap the effort (passed to /effort).
     var efforts: [String] = ["auto", "low", "medium", "high", "xhigh", "max"]
@@ -56,7 +57,7 @@ struct Config: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = Config()
         terminalBundleIDs = try c.decodeIfPresent([String].self, forKey: .terminalBundleIDs) ?? defaults.terminalBundleIDs
-        models = try c.decodeIfPresent([String].self, forKey: .models) ?? defaults.models
+        models = try c.decodeIfPresent([String].self, forKey: .models)
         efforts = try c.decodeIfPresent([String].self, forKey: .efforts) ?? defaults.efforts
     }
 }

@@ -85,8 +85,8 @@
 </td>
 <td valign="top">
 <img src="docs/images/icons/private.svg" width="48" alt=""><br>
-<b>Completely local</b><br>
-<sub>No network, no accounts, no analytics. It never reads your Claude login.</sub>
+<b>Private</b><br>
+<sub>No accounts, no analytics. It never reads your Claude login. Its one request is a daily look for updates, which you can switch off.</sub>
 </td>
 </tr>
 <tr>
@@ -113,9 +113,9 @@
 
 <img src="docs/images/permission.png" alt="Permission view: Needs permission · Bash, Allow Once, Always Allow, Reject" width="100%">
 
-**Switch model or effort** while Claude is idle. The whole Touch Bar becomes a picker, with your current choice highlighted.
+**Switch model or effort** while Claude is idle. The whole Touch Bar becomes a picker, with your current choice highlighted. The models come from Claude Code itself, so new ones show up without updating Roost.
 
-<img src="docs/images/model-picker.png" alt="Model picker: Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5" width="100%">
+<img src="docs/images/model-picker.png" alt="Model picker: Opus 5.6, Sonnet 5.6, Fable 5.2, Haiku 5.5" width="100%">
 <img src="docs/images/effort-picker.png" alt="Effort picker: auto, low, medium, high, xhigh, max" width="100%">
 
 **Know where you stand on your plan.** The ring <img src="docs/images/usage-ring.png" alt="usage ring" height="28" align="center"> fills as you use Claude: outer ring for the 5-hour limit, inner ring for the week. Tap it for the numbers, any time, even while Claude is working.
@@ -242,14 +242,18 @@ To read Terminal's selected tab, macOS asks once to let Roost control Terminal.
 
 **What the bar shows** is switched from the menu bar **bird** → **Show on the Touch Bar**: session name, what it's doing, cost and context, a permission mode button, a compact button (when the context is 70% full) and the session switcher. Cost, mode and compact are off at first to keep the bar short.
 
-**The pickers** are optional. Create `~/.roost/config.json` to change what the pickers offer, then quit the app from the **bird** menu and open it again:
+**Updates.** Once a day Roost looks for a newer version and tells you with a notification and an item in the **bird** menu. Switch it off with **Check for Updates** in the same menu.
+
+**The pickers** need no setup: models come from Claude Code. To choose your own list instead, create `~/.roost/config.json`, then quit the app from the **bird** menu and open it again:
 
 ```json
 {
-  "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  "models": ["opus", "sonnet", "claude-opus-5-5"],
   "efforts": ["low", "medium", "high", "max"]
 }
 ```
+
+A list you set here stays as it is, so new models won't be added to it.
 
 ## How it works
 
@@ -269,12 +273,13 @@ flowchart LR
 - **Claude Code's [status line](https://code.claude.com/docs/en/statusline)** gives the app your plan usage, the same numbers as `/usage`. If you already had a status line, it keeps showing exactly as before.
 - **The session transcript** is read only to learn the current model and effort, and to notice when a turn ends without a hook: Claude Code sends none when you cancel with Esc or when a `/compact` ends, so the bar would otherwise keep saying Thinking.
 - **The Esc key.** Esc before Claude writes anything leaves no trace even in the transcript (Claude Code puts your prompt back in the box). So the app also notices Esc itself: the bar's own **esc**, or the keyboard's when it goes to the terminal where Claude is working. If nothing happens in the next second, the bar shows Stopped. In Cursor or VS Code it counts only when the terminal panel has focus, not the editor. With two Claude sessions working in one app it can't tell which one you cancelled that early (except in Terminal, where it knows the tab), so that one keeps Thinking until your next prompt.
+- **The model list** comes from Claude Code. When Roost starts, when a session starts and when you open the picker (at most every 5 minutes), it runs `claude` in the background just long enough to ask which models it offers, the same as `/model`. No prompt is sent, so it uses none of your plan. The last answer is kept in `~/.roost/models.json` in case Claude Code can't be asked.
 - **Buttons send keystrokes**, exactly like typing them yourself.
 - **The Control Strip icon** and full-width bars use the same Touch Bar functions as [MTMR](https://github.com/Toxblh/MTMR) and [Pock](https://github.com/pock/pock). Apple doesn't document them, so a future macOS could change them; the app simply does nothing if they disappear.
 
 ## Privacy
 
-- **Nothing leaves your Mac.** There is no network code at all.
+- **Nothing about you leaves your Mac.** Roost's only network request asks GitHub, once a day, for the latest Roost version. It sends no data about you or your sessions (GitHub sees your IP address, as with any download). Switch it off in the **bird** menu → **Check for Updates**.
 - **It never reads your Claude login.** Usage comes from Claude Code's documented status line.
 - **What it changes:** `~/.claude/settings.json` (adds hooks and a status line, keeps everything else, and saves a backup as `settings.json.before-roost`), the folder `~/.roost/`, and a login item in `~/Library/LaunchAgents/com.frasirfan.roost.plist`.
 - **It only types when you tap a button**, and only into the app your Claude session runs in.
@@ -344,6 +349,8 @@ No Xcode needed, just Apple's Command Line Tools. The code is plain Swift and Ap
 | `ClaudeGlyphView.swift` | The pixel Claude and the animated starburst |
 | `PlanUsage.swift` | Plan usage from the status line, the ring and the meters |
 | `HookInstaller.swift` | `--install-hooks` and `--uninstall-hooks` |
+| `ClaudeModels.swift` | Asks Claude Code which models it offers |
+| `UpdateChecker.swift` | Looks for a newer Roost once a day and tells you |
 | `SessionInfo.swift` | Reads model and effort from the session transcript |
 | `TranscriptTail.swift` | Notices in the transcript when you cancel a turn or a `/compact` ends |
 | `FocusedTerminal.swift` | Tells whether an Esc went to a terminal (in Cursor or VS Code: the terminal panel, not the editor) |
@@ -364,10 +371,21 @@ No Xcode needed, just Apple's Command Line Tools. The code is plain Swift and Ap
 
 Always sign releases with the **same** certificate (`make` tells you which one it used). macOS links your users' Accessibility permission to it, so a release signed with a different one makes everyone allow the app again. Keep a private backup of `~/Library/Application Support/Claude Touchbar Signing/`.
 
+GitHub Actions builds and signs it ([`release.yml`](.github/workflows/release.yml)):
+
 ```bash
-# bump CFBundleShortVersionString in packaging/Info.plist, then:
-make pkg
-gh release create v0.2.1 build/Roost.pkg --title "Roost 0.2.1" --notes "What's new…"
+# bump CFBundleShortVersionString and CFBundleVersion in packaging/Info.plist, commit, then:
+git tag v0.3.0 && git push origin v0.3.0
+```
+
+That makes a **draft** release. Try its `Roost.pkg` on a real Touch Bar, write the notes and press **Publish**. From then on the download buttons serve it, and Roost 0.3.0 and later tell their users about it within a day. The workflow stops if the tag and `Info.plist` disagree, or if the app isn't signed with the same certificate as earlier releases.
+
+It needs two repository secrets, set once from the certificate's backup:
+
+```bash
+cd ~/Library/Application\ Support/Claude\ Touchbar\ Signing
+base64 -i signing.p12 | gh secret set SIGNING_P12 -R FrasIrfan/roost-touchbar
+tr -d '\n' < signing.p12.password | gh secret set SIGNING_P12_PASSWORD -R FrasIrfan/roost-touchbar
 ```
 
 Keep the file name `Roost.pkg`: the download buttons point to `releases/latest/download/Roost.pkg`, which always serves the newest release.
