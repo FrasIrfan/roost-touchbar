@@ -113,6 +113,10 @@
 
 <img src="docs/images/permission.png" alt="Permission view: Needs permission · Bash, Allow Once, Always Allow, Reject" width="100%">
 
+**When a chat is done**, orange water flows across the whole Touch Bar and Claude's critter pops up with **Done**, the project and how long it took. It works for chats in the background too. Tap to skip it, or turn it off in the **bird** menu.
+
+<img src="docs/images/done.gif" alt="Done animation: orange water fills the Touch Bar, the starburst turns into the critter, Done · my-app · 2m 14s, and the water flows out" width="100%">
+
 **Switch model or effort** while Claude is idle. The whole Touch Bar becomes a picker, with your current choice highlighted. The models come from Claude Code itself, so new ones show up without updating Roost.
 
 <img src="docs/images/model-picker.png" alt="Model picker: Opus 5.6, Sonnet 5.6, Fable 5.2, Haiku 5.5" width="100%">
