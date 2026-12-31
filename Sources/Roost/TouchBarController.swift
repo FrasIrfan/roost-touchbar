@@ -7,6 +7,7 @@ import AppKit
 ///   expanded (tap it):   [esc] [✳] [Thinking… 2m 14s] [Opus 5.5] [high effort] [◎]
 ///   picker (tap model/effort): [‹] [Model] [Fable 5.2 | Opus 5.5 | …]  (scrolls)
 ///   usage (tap ◎):       [‹] [Usage] [5-hour ▓▓░ 23% · resets in 2h] [Week ▓▓▓░ 41% · resets Fri]
+///   done (auto, 3 s):    water fills the bar, [✳ Done · project · 2m 14s], and drains
 ///   permission (auto):   [esc] [✳] [Needs permission] [Allow Once] [Always Allow] [Reject]
 final class TouchBarController: NSObject, NSTouchBarDelegate,
                                 NSScrubberDataSource, NSScrubberDelegate, NSScrubberFlowLayoutDelegate {
@@ -23,7 +24,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
     }
 
     /// What fills the full-width bar: a model/effort picker, or plan usage.
-    private enum Picker { case none, model, effort, usage, sessions }
+    private enum Picker { case none, model, effort, usage, sessions, done }
 
     /// One entry in the session switcher.
     struct SessionChoice: Equatable {
@@ -479,12 +480,10 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
             return [.escKey, .glyph, .status, .flexibleSpace, .allowOnce, .alwaysAllow, .reject]
         }
         if picker == .usage {
-            // Only the windows this agent reports (Grok has a weekly one only).
-            var ids: [NSTouchBarItem.Identifier] = [.back, .usageTitle]
-            if usage?.fiveHour != nil || usage == nil { ids += [.fixedSpaceLarge, .fiveHourMeter] }
-            if usage?.sevenDay != nil || usage == nil { ids += [.fixedSpaceLarge, .weekMeter] }
-            return ids
+            // One item for the whole view, so a tap anywhere on it goes back.
+            return [.usagePanel]
         }
+        if picker == .done { return [.doneWave] }
         if picker == .sessions { return [.back, .scrubber] }
         if picker != .none { return [.back, .pickerTitle, .scrubber] }
         let detail: [NSTouchBarItem.Identifier] = extras.detail == nil ? [] : [.detail]
@@ -617,23 +616,18 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
             styleSessionsButton()
             item.view = button
             return item
-        case .usageTitle:
-            let title = agent == .claude ? "Usage" : "\(agent.displayName) usage"
-            return label(identifier, title, weight: .medium, color: agent.color)
-        case .fiveHourMeter, .weekMeter:
+        case .usagePanel:
             let item = NSCustomTouchBarItem(identifier: identifier)
-            let meter = UsageMeterView()
-            meter.accent = agent.color
-            if identifier == .fiveHourMeter {
-                meter.title = "5-hour"
-                meter.usageWindow = usage?.fiveHour
-                fiveHourMeter = meter
-            } else {
-                meter.title = "Week"
-                meter.usageWindow = usage?.sevenDay
-                weekMeter = meter
-            }
-            item.view = meter
+            item.view = usagePanel()
+            return item
+        case .doneWave:
+            let item = NSCustomTouchBarItem(identifier: identifier)
+            let wave = DoneWaveView(agent: doneAgent, detail: doneDetail)
+            Self.fillBar(wave)
+            let tap = NSClickGestureRecognizer(target: self, action: #selector(endDone))
+            tap.allowedTouchTypes = .direct
+            wave.addGestureRecognizer(tap)
+            item.view = wave
             return item
         case .allowOnce:
             return button(identifier, "Allow Once", #selector(allowOnce))
@@ -727,6 +721,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
         switch which {
         case "usage": openUsage()
         case "bar": tapTray()
+        case "done": celebrateDone(agent: agent, detail: extras.detail)
         case "sessions": openSessions()
         default: openPicker(which == "effort" ? .effort : .model)
         }
@@ -735,6 +730,95 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
     @objc private func closePicker() {
         picker = .none
         expand()
+    }
+
+    /// The usage view: back, title and meters on one surface as wide as the
+    /// bar. Nothing on it needs a tap of its own, so a tap anywhere goes back.
+    private func usagePanel() -> NSView {
+        let back = NSButton(title: "‹ Back", target: self, action: #selector(closeUsage))
+        let title = NSTextField(labelWithString: agent == .claude ? "Usage" : "\(agent.displayName) usage")
+        title.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+        title.textColor = agent.color
+        let row = NSStackView(views: [back, title])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 32
+        row.setCustomSpacing(8, after: back)
+        func add(_ name: String, _ window: PlanUsage.Window?) -> UsageMeterView {
+            let meter = UsageMeterView()
+            meter.accent = agent.color
+            meter.title = name
+            meter.usageWindow = window
+            row.addArrangedSubview(meter)
+            return meter
+        }
+        // Only the windows this agent reports (Grok has a weekly one only).
+        if usage?.fiveHour != nil || usage == nil { fiveHourMeter = add("5-hour", usage?.fiveHour) }
+        if usage?.sevenDay != nil || usage == nil { weekMeter = add("Week", usage?.sevenDay) }
+
+        let panel = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(row)
+        Self.fillBar(panel)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            row.trailingAnchor.constraint(lessThanOrEqualTo: panel.trailingAnchor),
+            row.centerYAnchor.constraint(equalTo: panel.centerYAnchor),
+        ])
+        let tap = NSClickGestureRecognizer(target: self, action: #selector(closeUsage))
+        tap.allowedTouchTypes = .direct
+        panel.addGestureRecognizer(tap)
+        return panel
+    }
+
+    /// Makes a view as wide as the bar.
+    private static func fillBar(_ view: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        // Wider than any bar, but only as a wish: it takes the room there is.
+        let fill = view.widthAnchor.constraint(equalToConstant: 2000)
+        fill.priority = .defaultLow
+        NSLayoutConstraint.activate([fill, view.heightAnchor.constraint(equalToConstant: 30)])
+    }
+
+    // MARK: - Done animation
+
+    private var doneAgent: AgentKind = .claude
+    private var doneDetail: String?
+    private var doneRun = 0
+    private var doneOverBar = false
+
+    /// A chat finished: play the water over the whole bar, then put back what
+    /// was there. Never over a prompt or something you opened.
+    func celebrateDone(agent: AgentKind, detail: String?) {
+        guard trayItem != nil, status != .permission, status != .attention,
+              picker == .none || picker == .done,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        ActivityLog.write("done animation: \(agent.displayName)")
+        if picker != .done { doneOverBar = isExpandedVisible }
+        doneAgent = agent
+        doneDetail = detail
+        doneRun += 1
+        let run = doneRun
+        picker = .done
+        expand()
+        DispatchQueue.main.asyncAfter(deadline: .now() + DoneWaveView.duration + 0.15) { [weak self] in
+            if self?.doneRun == run { self?.endDone() }
+        }
+    }
+
+    /// Over, or tapped away.
+    @objc private func endDone() {
+        guard picker == .done else { return }
+        picker = .none
+        if doneOverBar || keepOpen { expand() } else { collapse() }
+    }
+
+    /// The Back button and the surface under it can both report one tap.
+    @objc private func closeUsage() {
+        guard picker == .usage else { return }
+        ActivityLog.write("close usage")
+        closePicker()
     }
 
     /// The switcher's button: how many sessions, red when one needs you.
@@ -780,7 +864,7 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
             let now = agent == .claude ? sessionInfo.effort : agentModels?.effort
             return now.flatMap { pickerOptions.firstIndex(of: $0) }
         case .sessions: return sessionChoices.firstIndex { $0.isShown }
-        case .none, .usage: return nil
+        case .none, .done, .usage: return nil
         }
     }
 
@@ -1134,9 +1218,8 @@ private extension NSTouchBarItem.Identifier {
     static let modeButton = Self("com.frasirfan.roost.mode")
     static let compactButton = Self("com.frasirfan.roost.compact")
     static let sessionsButton = Self("com.frasirfan.roost.sessions")
-    static let usageTitle = Self("com.frasirfan.roost.usage.title")
-    static let fiveHourMeter = Self("com.frasirfan.roost.usage.five-hour")
-    static let weekMeter = Self("com.frasirfan.roost.usage.week")
+    static let doneWave = Self("com.frasirfan.roost.done")
+    static let usagePanel = Self("com.frasirfan.roost.usage.panel")
     static let allowOnce = Self("com.frasirfan.roost.permission.allow-once")
     static let alwaysAllow = Self("com.frasirfan.roost.permission.always-allow")
     static let reject = Self("com.frasirfan.roost.permission.reject")

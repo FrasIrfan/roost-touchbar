@@ -118,7 +118,7 @@
 <img src="docs/images/model-picker.png" alt="Model picker: Opus 5.6, Sonnet 5.6, Fable 5.2, Haiku 5.5" width="100%">
 <img src="docs/images/effort-picker.png" alt="Effort picker: auto, low, medium, high, xhigh, max" width="100%">
 
-**Know where you stand on your plan.** The ring <img src="docs/images/usage-ring.png" alt="usage ring" height="28" align="center"> fills as you use Claude: outer ring for the 5-hour limit, inner ring for the week. Tap it for the numbers, any time, even while Claude is working.
+**Know where you stand on your plan.** The ring <img src="docs/images/usage-ring.png" alt="usage ring" height="28" align="center"> fills as you use Claude: outer ring for the 5-hour limit, inner ring for the week. Tap it for the numbers, any time, even while Claude is working, then tap anywhere to go back.
 
 <img src="docs/images/usage.png" alt="Usage view: 5-hour and weekly usage with reset times" width="100%">
 <img src="docs/images/usage-high.png" alt="Usage view with the 5-hour bar in red past 80%" width="100%">
@@ -214,12 +214,13 @@ A package you build yourself skips the "could not verify" step, because macOS on
 | Switch sessions | Tap the stack button next to **esc** (it shows how many are running) and pick one. Sessions that need you are red |
 | Stop Claude mid-turn | Press Esc, on the bar or on your keyboard: the bar shows **Stopped** within about a second |
 | Stop Grok mid-turn | Tap **stop** (it sends Ctrl+C) |
+| Know when a chat is done | Water in Claude's orange fills the Touch Bar with **Done**, the project and the time. Tap to skip it; turn it off in the **bird** menu |
 | See if any agent is working | The **bird** in the menu bar flaps while one works and sits still when they're idle |
 | See what the app is doing | Menu bar **bird** → **Show Activity Log** |
 
 The bar stays up when you switch to Chrome or any other app, so you can keep an eye on a session from anywhere. Next to the status it shows the session's project, and while Claude works, what it's doing (`$ npm test`, `Edit · main.swift`, or the current task of its to-do list). A small number on the icon counts the other sessions that are working; it turns red when one needs you, and the Touch Bar taps once when a session in the background finishes.
 
-VoiceOver reads the status, the session, the usage ring and the switcher. With **Reduce Motion** on (System Settings → Accessibility → Display), the icon stops spinning and a prompt blinks more slowly. Sessions are kept in `~/.roost/sessions.json`, so a restart doesn't forget them.
+VoiceOver reads the status, the session, the usage ring and the switcher. With **Reduce Motion** on (System Settings → Accessibility → Display), the icon stops spinning, a prompt blinks more slowly and the done animation is skipped. Sessions are kept in `~/.roost/sessions.json`, so a restart doesn't forget them.
 
 > [!TIP]
 > The buttons type into the app Claude runs in. In Cursor or VS Code, keep Claude's terminal panel focused so the keys land in the right place.
@@ -346,6 +347,7 @@ No Xcode needed, just Apple's Command Line Tools. The code is plain Swift and Ap
 | `AppDelegate.swift` | Receives hook events, tracks sessions, the **bird** menu |
 | `TouchBarController.swift` | Control Strip icon, status view, permission buttons, pickers |
 | `MenuBarIcon.swift` | The bird in the menu bar, and its flap |
+| `DoneWaveView.swift` | The water that fills the bar when a chat is done |
 | `ClaudeGlyphView.swift` | The pixel Claude and the animated starburst |
 | `PlanUsage.swift` | Plan usage from the status line, the ring and the meters |
 | `HookInstaller.swift` | `--install-hooks` and `--uninstall-hooks` |

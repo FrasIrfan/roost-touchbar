@@ -239,6 +239,9 @@ final class ClaudeGlyphView: NSView {
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
     }
 
+    static func critter(in b: NSRect) -> CGPath { cgPath(critterPath(in: b)) }
+    static func starburst(in b: NSRect) -> CGPath { cgPath(starburstPath(in: b)) }
+
     private static func starburstPath(in b: NSRect) -> NSBezierPath {
         let center = CGPoint(x: b.midX, y: b.midY)
         let rayLength = min(b.width, b.height) * 0.42

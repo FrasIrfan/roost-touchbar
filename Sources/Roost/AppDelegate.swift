@@ -358,6 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Haptics.nudge(times: s.status == .done ? 1 : 2)
         }
         reevaluate()
+        if event.hookEventName == "Stop", before != .done, before != .ready, s.status == .done { celebrate(s) }
         if opens && Prefs.get(.openOnSessionStart) { touchBarController.openForNewSession() }
     }
 
@@ -576,6 +577,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Haptics.nudge(times: 1)
         }
         reevaluate()
+        if before == .thinking, s.status == .done, s.note == nil { celebrate(s) }
+    }
+
+    /// The water on the Touch Bar, for a chat that ran to its end (not one
+    /// that was stopped or failed), in front or in the background.
+    private func celebrate(_ s: LiveSession) {
+        guard Prefs.get(.doneAnimation) else { return }
+        touchBarController.celebrateDone(agent: s.agent, detail: Self.join([
+            s.project.map { Self.clip($0, 24) }, s.lastDuration.map(TouchBarController.format),
+        ]))
     }
 
     private static let chatEvents: Set<String> = [
