@@ -141,10 +141,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.start()
         KeySender.ensureTrusted()  // Allow/Reject buttons press keys in your terminal
         // Record whether we can type, so it's easy to check from the terminal.
+        // Written only when it changes (or when the last write failed).
+        var recorded: String?
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             let state = KeySender.isTrusted ? "trusted\n" : "NOT trusted\n"
-            try? state.write(to: Config.directory.appendingPathComponent("accessibility.txt"),
-                             atomically: true, encoding: .utf8)
+            if state != recorded,
+               (try? state.write(to: Config.directory.appendingPathComponent("accessibility.txt"),
+                                 atomically: true, encoding: .utf8)) != nil {
+                recorded = state
+            }
             self?.watchEscapeKeyIfTrusted()
         }.fire()
         try? FileManager.default.createDirectory(at: Config.directory, withIntermediateDirectories: true)

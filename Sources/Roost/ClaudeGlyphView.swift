@@ -5,8 +5,9 @@ import QuartzCore
 /// blinking when it needs you.
 ///
 /// Drawn once into Core Animation layers; the motion is layer animations,
-/// so the render server runs it at the Touch Bar's full frame rate and the
-/// app does no per-frame work. (It used to redraw on a 12 fps timer.)
+/// so the app does no per-frame work. Each one asks for only the frames it
+/// needs: left alone, macOS redraws the Touch Bar 60 times a second for a
+/// mark that turns once in 44 s.
 final class ClaudeGlyphView: NSView {
     enum State { case thinking, permission, done }
 
@@ -33,6 +34,11 @@ final class ClaudeGlyphView: NSView {
     private static let blinkPeriod: CFTimeInterval = 1.3
     private static let spinnerPeriod: CFTimeInterval = 1.6
 
+    // Frames a second: the faster the motion, the more it needs to look smooth.
+    private static let slowRate: Float = 15      // turn, breathe
+    private static let pulseRate: Float = 20     // blink, badge
+    private static let spinnerRate: Float = 30
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -40,6 +46,9 @@ final class ClaudeGlyphView: NSView {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(displayOptionsChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        // Low Power Mode too: the mark holds still, like the menu bar bird.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(powerStateChanged), name: .NSProcessInfoPowerStateDidChange, object: nil)
         layerContentsRedrawPolicy = .never
         let root = layer!
         for l in [turner, mark, letter, spinner] as [CALayer] {
@@ -63,7 +72,13 @@ final class ClaudeGlyphView: NSView {
 
     @objc private func displayOptionsChanged() { configure() }
 
-    deinit { NSWorkspace.shared.notificationCenter.removeObserver(self) }
+    /// macOS may post the power change on any thread.
+    @objc private func powerStateChanged() { DispatchQueue.main.async { [weak self] in self?.configure() } }
+
+    deinit {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        NotificationCenter.default.removeObserver(self)
+    }
 
     // Let taps fall through to the button this view sits in.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -137,16 +152,17 @@ final class ClaudeGlyphView: NSView {
                 spinner.strokeColor = color.cgColor
                 spinner.lineWidth = 2
                 spinner.lineCap = .round
-                spinner.add(Self.turn(period: Self.spinnerPeriod), forKey: "turn")
+                spinner.add(Self.turn(period: Self.spinnerPeriod, rate: Self.spinnerRate), forKey: "turn")
             }
         }
 
         // Spin and breathe while working. Other agents' letters keep still
         // and the ring around them turns instead.
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if reduceMotion { spinner.removeAllAnimations() }
-        if !reduceMotion, working && agent.monogram == nil || working && (agent == .cursor || agent == .grok) {
-            turner.add(Self.turn(period: Self.turnPeriod), forKey: "turn")
+        let still = reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled
+        if still { spinner.removeAllAnimations() }
+        if !still, working && agent.monogram == nil || working && (agent == .cursor || agent == .grok) {
+            turner.add(Self.turn(period: Self.turnPeriod, rate: Self.slowRate), forKey: "turn")
             let breathe = CABasicAnimation(keyPath: "transform.scale")
             breathe.fromValue = 0.8
             breathe.toValue = 1.0
@@ -154,6 +170,7 @@ final class ClaudeGlyphView: NSView {
             breathe.autoreverses = true
             breathe.repeatCount = .infinity
             breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            Self.limit(breathe, to: Self.slowRate)
             mark.add(breathe, forKey: "breathe")
         }
         if state == .permission {
@@ -164,6 +181,7 @@ final class ClaudeGlyphView: NSView {
             blink.autoreverses = true
             blink.repeatCount = .infinity
             blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            Self.limit(blink, to: Self.pulseRate)
             root.add(blink, forKey: "blink")
         }
     }
@@ -200,19 +218,25 @@ final class ClaudeGlyphView: NSView {
             pulse.duration = 0.65
             pulse.autoreverses = true
             pulse.repeatCount = .infinity
+            Self.limit(pulse, to: Self.pulseRate)
             badge.add(pulse, forKey: "pulse")
         }
     }
 
     /// Counter-clockwise, like the old `phase * 0.15` turn.
-    private static func turn(period: CFTimeInterval) -> CABasicAnimation {
+    private static func turn(period: CFTimeInterval, rate: Float) -> CABasicAnimation {
         let turn = CABasicAnimation(keyPath: "transform.rotation.z")
         turn.fromValue = 0
         turn.toValue = 2 * Double.pi
         turn.duration = period
         turn.repeatCount = .infinity
         turn.timingFunction = CAMediaTimingFunction(name: .linear)
+        limit(turn, to: rate)
         return turn
+    }
+
+    private static func limit(_ animation: CAAnimation, to rate: Float) {
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
     }
 
     private static func starburstPath(in b: NSRect) -> NSBezierPath {
