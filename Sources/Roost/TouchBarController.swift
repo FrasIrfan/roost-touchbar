@@ -623,6 +623,8 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
         case .doneWave:
             let item = NSCustomTouchBarItem(identifier: identifier)
             let wave = DoneWaveView(agent: doneAgent, detail: doneDetail)
+            let run = doneRun
+            wave.onStart = { [weak self] in self?.scheduleEnd(run, after: DoneWaveView.duration + 0.15) }
             Self.fillBar(wave)
             let tap = NSClickGestureRecognizer(target: self, action: #selector(endDone))
             tap.allowedTouchTypes = .direct
@@ -802,7 +804,12 @@ final class TouchBarController: NSObject, NSTouchBarDelegate,
         let run = doneRun
         picker = .done
         expand()
-        DispatchQueue.main.asyncAfter(deadline: .now() + DoneWaveView.duration + 0.15) { [weak self] in
+        // The water sets the real end once it flows; this is in case it never does.
+        scheduleEnd(run, after: DoneWaveView.duration + 1.5)
+    }
+
+    private func scheduleEnd(_ run: Int, after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             if self?.doneRun == run { self?.endDone() }
         }
     }

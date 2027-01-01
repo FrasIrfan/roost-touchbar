@@ -20,6 +20,9 @@ final class DoneWaveView: NSView {
     private let agent: AgentKind
     private let detail: String?
     private var started = false
+    private var looks = 0
+    /// Called once, when the water starts to flow.
+    var onStart: (() -> Void)?
     private var stage: CGRect = .zero
 
     init(agent: AgentKind, detail: String?) {
@@ -37,13 +40,28 @@ final class DoneWaveView: NSView {
     override func layout() {
         super.layout()
         // The bar's size is settled once this layout pass is over.
-        DispatchQueue.main.async { [weak self] in self?.begin() }
+        DispatchQueue.main.async { [weak self] in self?.beginWhenShown() }
+    }
+
+    /// Now and then the bar isn't on screen yet: nothing of the view shows, and
+    /// its own width reaches far past the bar. Look again a moment later.
+    private func beginWhenShown() {
+        guard !started, looks == 0 else { return }
+        look()
+    }
+
+    private func look() {
+        guard !started else { return }
+        if window != nil, visibleRect.width > 100 { return begin() }
+        looks += 1
+        guard looks < 60 else { return looks = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in self?.look() }
     }
 
     private func begin() {
-        guard !started, window != nil, let root = layer else { return }
+        guard let root = layer else { return }
         // The view may reach past the end of the bar: center on what shows.
-        stage = visibleRect.width > 100 ? visibleRect : bounds
+        stage = visibleRect
         started = true
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -62,6 +80,7 @@ final class DoneWaveView: NSView {
         addBubbles(to: water, start: start)
         addMessage(to: water, start: start)
         CATransaction.commit()
+        onStart?()
     }
 
     /// A mask that fades both ends of one direction, over `reach` of its length.
